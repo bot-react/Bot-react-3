@@ -1,92 +1,51 @@
 import requests
 import time
 import random
-from urllib.parse import quote
 
 # ==================== CẤU HÌNH THÔNG TIN TẠI ĐÂY ====================
 
 # 1. Điền Token của bạn vào đây
 LIST_TOKENS = [
-    ""
+    "
 ]
 
 # 2. DANH SÁCH KÊNH ĐỒNG BỘ CHUẨN 17 KÊNH
 LIST_CHANNELS = [
-    "1229716511401316404", "1229716774195433472",
-    "1380893805162528878", "1302993772006609007", "1281154949077798912",
-    "1281155099590135878", "1281155158922760273", "1281155174253199444",
-    "1281155289625923676", "1281155308684574723", "1281163587011739710",
-    "1281163648672337951", "1390281457297133719", "1447446885391667231",
-    "1517564494224687246", "1517564515426898115", "1316193271894114314"
+    "1281154949077798912", "1302993772006609007", "1380893805162528878",
+    "1229716774195433472", "1229716511401316404"
 ]
 
-# Cấu hình các mốc thời gian (tính bằng giây)
-TIME_2H  = 2 * 3600     # Mốc 2 tiếng = 7,200s
-TIME_10H = 10 * 3600    # Mốc 10 tiếng = 36,000s
-TIME_20H = 20 * 3600    # Mốc 20 tiếng = 72,000s
-
-REST_15M = 15 * 60      # Nghỉ ngắn 15 phút = 900s
-REST_30M = 30 * 60      # Nghỉ vừa 30 phút = 1,800s
-REST_4H  = 4 * 3600     # Nghỉ lớn 4 tiếng = 14,400s
-
-# Cấu hình thời gian cấp cứu khi dính Rate Limit lớn 429
-HOURS_4_IN_SECONDS = 4 * 3600 
+# Cấu hình thời gian chạy/nghỉ chủ động (tính bằng giây)
+WORK_TIME_LIMIT = 30 * 60     # Chạy 30 phút = 1800 giây
+REST_TIME_SCHEDULE = 5 * 60    # Nghỉ 5 phút = 300 giây
 
 # ===================================================================
 
-def check_and_rest_if_needed(start_2h, start_10h, start_20h):
-    """Hàm quản lý 3 tầng thời gian nghỉ: 2h/15p, 10h/30p và 20h/4h"""
-    now = time.time()
-    
-    # 1. Ưu tiên cao nhất: Kiểm tra mốc TỔNG 20 TIẾNG (Nghỉ 4 tiếng)
-    if (now - start_20h) >= TIME_20H:
+def check_and_rest_if_needed(start_time):
+    """Kiểm tra nếu chạy đủ 30p thì nghỉ 5p rồi chạy tiếp"""
+    elapsed = time.time() - start_time
+    if elapsed >= WORK_TIME_LIMIT:
+        # Tạo khoảng nghỉ ngẫu nhiên nhẹ từ 4.8 phút đến 5.2 phút để nhịp chạy tự nhiên hơn
+        actual_rest = REST_TIME_SCHEDULE + random.randint(-12, 12)
+        
         print(f"\n==================================================")
-        print(f"🛑 [NGHỈ ĐỊNH KỲ LỚN] Đã chạy TỔNG CỘNG 20 TIẾNG.")
-        print(f"⌛ Tool tạm dừng 4 TIẾNG để reset hoàn toàn với Discord...")
+        print(f"☕ [NGHỈ GIẢI LAO CHỦ ĐỘNG] Đã hoạt động đủ 30 phút.")
+        print(f"⌛ Tool tạm nghỉ {round(actual_rest / 60, 1)} phút để giảm tải đường truyền...")
         print(f"==================================================")
         
-        time.sleep(REST_4H)
+        time.sleep(actual_rest)
         
-        print(f"\n🚀 [KHỞI ĐỘNG LẠI] Hết 4 tiếng nghỉ! Bắt đầu chu kỳ 24h mới...")
-        # Reset toàn bộ các mốc thời gian
-        return time.time(), time.time(), time.time()
+        print(f"\n🚀 [KHỞI ĐỘNG LẠI] Hết thời gian nghỉ! Tiếp tục quét đúng vị trí dở dang...")
+        return time.time() # Reset lại mốc thời gian bắt đầu đợt mới
+    return start_time
 
-    # 2. Kiểm tra mốc 10 TIẾNG (Nghỉ 30 phút)
-    if (now - start_10h) >= TIME_10H:
-        print(f"\n==================================================")
-        print(f"☕ [NGHỈ CHU KỲ 10H] Đã hoạt động liên tục 10 tiếng.")
-        print(f"⌛ Tool tạm dừng 30 PHÚT để xả tải...")
-        print(f"==================================================")
-        
-        time.sleep(REST_30M)
-        
-        print(f"\n🚀 [KHỞI ĐỘNG LẠI] Hết 30 phút nghỉ! Tiếp tục quét vị trí cũ...")
-        # Reset mốc 2h và mốc 10h, giữ nguyên mốc 20h
-        return time.time(), time.time(), start_20h
-
-    # 3. Kiểm tra mốc 2 TIẾNG (Nghỉ 15 phút)
-    if (now - start_2h) >= TIME_2H:
-        print(f"\n==================================================")
-        print(f"☕ [NGHỈ NGẮN 2H] Đã hoạt động đủ 2 tiếng.")
-        print(f"⌛ Tool tạm dừng 15 PHÚT...")
-        print(f"==================================================")
-        
-        time.sleep(REST_15M)
-        
-        print(f"\n🚀 [KHỞI ĐỘNG LẠI] Hết 15 phút nghỉ! Tiếp tục quét...")
-        # Reset mốc 2h, giữ nguyên mốc 10h và 20h
-        return time.time(), start_10h, start_20h
-
-    return start_2h, start_10h, start_20h
-
-def drop_reaction(session, token, channel_id, message_id, raw_emoji_str):
-    encoded_emoji = quote(raw_emoji_str) if "%" not in raw_emoji_str else raw_emoji_str
-    url = f"https://discord.com/api/v9/channels/{channel_id}/messages/{message_id}/reactions/{encoded_emoji}/@me"
+def drop_reaction(session, token, channel_id, message_id, emoji_format):
+    url = f"https://discord.com/api/v9/channels/{channel_id}/messages/{message_id}/reactions/{emoji_format}/@me"
     
     headers = {
         "Authorization": token,
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        "Accept-Encoding": "gzip, deflate"
+        "Accept-Encoding": "gzip, deflate"  # Kích hoạt nén dữ liệu đường truyền
     }
     
     try:
@@ -99,18 +58,10 @@ def drop_reaction(session, token, channel_id, message_id, raw_emoji_str):
                 retry_after = response.json().get("retry_after", 2)
             except:
                 retry_after = 2
-                
-            if retry_after <= 10:
-                print(f"        -> [LIMIT NGẮN] Discord bắt nghỉ {retry_after}s...")
-                time.sleep(retry_after)
-                return drop_reaction(session, token, channel_id, message_id, raw_emoji_str)
-            else:
-                print(f"\n[⚠️ CẢNH BÁO] Phát hiện RATE LIMIT lớn ({retry_after}s)!")
-                print(f"[⌛ KÍCH HOẠT NGHỈ 4H] Tạm dừng 4 tiếng để xả Limit...")
-                time.sleep(HOURS_4_IN_SECONDS)
-                print(f"[🔄 KHỞI ĐỘNG LẠI] Đã hết 4 tiếng, tiếp tục gửi lại request!")
-                return drop_reaction(session, token, channel_id, message_id, raw_emoji_str)
-    except Exception:
+            print(f"        -> [ĐẠT GIỚI HẠN] Discord bắt nghỉ {retry_after}s...")
+            time.sleep(retry_after)
+            return drop_reaction(session, token, channel_id, message_id, emoji_format)
+    except:
         pass
     return False
 
@@ -121,19 +72,17 @@ def get_current_user_id(session, token):
         res = session.get(url, headers=headers, timeout=8)
         if res.status_code == 200:
             return res.json().get('id')
-    except Exception:
+    except:
         pass
     return None
 
 if __name__ == "__main__":
-    print("=== KÍCH HOẠT TOOL: CHẠY 2H/15P - TỔNG 10H/30P - TỔNG 20H/4H ===")
+    print("=== KÍCH HOẠT TOOL: CHẠY 30P NGHỈ 5P (OPTIMIZED FOR DISCORD) ===")
     
-    # Khởi tạo 3 mốc thời gian độc lập
-    start_2h  = time.time()
-    start_10h = time.time()
-    start_20h = time.time()
+    global_start_time = time.time()
     
     with requests.Session() as session:
+        # Cấu hình kích thước bộ đệm kết nối tối ưu cho luồng chạy máy cá nhân
         adapter = requests.adapters.HTTPAdapter(pool_connections=5, pool_maxsize=5)
         session.mount('https://', adapter)
         
@@ -154,8 +103,8 @@ if __name__ == "__main__":
                 dot_quet = 1
                 
                 while True:
-                    # Kiếm tra các mốc nghỉ thời gian
-                    start_2h, start_10h, start_20h = check_and_rest_if_needed(start_2h, start_10h, start_20h)
+                    # Kiểm tra quỹ thời gian 30 phút trước mỗi đợt quét tin nhắn
+                    global_start_time = check_and_rest_if_needed(global_start_time)
                     
                     url = f"https://discord.com/api/v9/channels/{current_channel_id}/messages?limit=100"
                     if before_id:
@@ -171,18 +120,9 @@ if __name__ == "__main__":
                         response = session.get(url, headers=headers, timeout=8)
                         
                         if response.status_code == 429:
-                            try:
-                                retry_after = response.json().get("retry_after", 3)
-                            except:
-                                retry_after = 3
-                                
-                            if retry_after > 10:
-                                print(f"\n[⚠️ CẢNH BÁO] Quét tin nhắn bị dính Limit lớn ({retry_after}s)!")
-                                print(f"[⌛ KÍCH HOẠT NGHỈ 4H] Tạm dừng 4 tiếng...")
-                                time.sleep(HOURS_4_IN_SECONDS)
-                                print(f"[🔄 KHỞI ĐỘNG LẠI] Hết 4 tiếng, tiếp tục quét vị trí cũ!")
-                            else:
-                                time.sleep(retry_after)
+                            try: retry_after = response.json().get("retry_after", 3)
+                            except: retry_after = 3
+                            time.sleep(retry_after)
                             continue
                             
                         if response.status_code != 200 or "application/json" not in response.headers.get("Content-Type", ""):
@@ -196,11 +136,12 @@ if __name__ == "__main__":
                             
                         print(f"[+] Kênh [{current_channel_id}] - ĐỢT {dot_quet}: Quét {len(chunk)} tin...")
                         
+                        # Lọc thần tốc những tin nhắn thực sự có react ngay trên tầng RAM
                         valid_messages = [m for m in chunk if m.get('reactions')]
                         
                         for msg in valid_messages:
-                            # Kiểm tra mốc nghỉ ngay cả trong lúc đang duyệt từng tin nhắn
-                            start_2h, start_10h, start_20h = check_and_rest_if_needed(start_2h, start_10h, start_20h)
+                            # Kiểm tra thời gian ngay trong lúc đang thả emoji
+                            global_start_time = check_and_rest_if_needed(global_start_time)
                             
                             msg_id = msg['id']
                             
@@ -213,23 +154,25 @@ if __name__ == "__main__":
                                     chosen_emoji = f"{emoji_data['name']}:{emoji_data['id']}"
                                 else: 
                                     chosen_emoji = requests.utils.quote(emoji_data['name'])
-                            
+                                
                                 print(f"    [*] Thả emoji: [{emoji_data['name']}]")
                                 drop_reaction(session, token, current_channel_id, msg_id, chosen_emoji)
                                 
-                                time.sleep(random.uniform(1.2, 2.0)) 
+                                # Delay ngẫu nhiên nhẹ nhàng giữa các lần thả
+                                time.sleep(random.uniform(0.5, 0.55)) 
                         
                         before_id = chunk[-1]['id']
                         dot_quet += 1
                         
-                        time.sleep(random.uniform(1.0, 2.0))
+                        # Nghỉ nhẹ giữa các đợt quét
+                        time.sleep(random.uniform(0.6, 0.65))
                         
-                    except Exception:
+                    except Exception as e:
                         time.sleep(2)
                         continue
                 
                 print(f"✅ Hoàn thành kênh {current_channel_id}.")
-                time.sleep(random.uniform(0.5, 2.0))
+                time.sleep(1)
                     
     print("\n--------------------------------------------------")
     print("=== HOÀN THÀNH TOÀN BỘ DANH SÁCH CÁC KÊNH ===")
