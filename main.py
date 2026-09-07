@@ -9,7 +9,7 @@ from keep_alive import keep_alive
 prefix = "!"
 TOKEN = os.getenv("DISCORD_TOKEN")
 
-# Trong discord.py-self dành cho user account, không sử dụng intents
+# Khởi tạo Self-bot (Không dùng intents đối với User Account)
 bot = commands.Bot(
     command_prefix=prefix,
     help_command=None,
@@ -27,7 +27,8 @@ async def auto_farm_exp():
 
     if not channel:
         print(
-            f"❌ Không tìm thấy kênh với ID {TARGET_CHANNEL_ID}. Vui lòng kiểm tra lại ID hoặc quyền hạn!"
+            f"❌ Không tìm thấy kênh với ID {TARGET_CHANNEL_ID}. Vui lòng kiểm tra lại ID hoặc quyền hạn!",
+            flush=True,
         )
         return
 
@@ -77,14 +78,14 @@ async def on_ready():
 
 
 # ==================== KÍCH HOẠT DỊCH VỤ ====================
-# Khởi chạy Flask Server ngầm (giữ ping/port nếu cần)
+# Khởi chạy Flask Server ngầm
 keep_alive()
 
-# Đăng nhập Self-bot bằng Token từ biến môi trường
+# Đăng nhập Self-bot
 try:
     if TOKEN:
-        bot.run(TOKEN, bot=False, reconnect=True)
+        bot.run(TOKEN, reconnect=True)
     else:
-        print("❌ Chưa cấu hình biến môi trường DISCORD_TOKEN trên Railway!")
+        print("❌ Chưa cấu hình biến môi trường DISCORD_TOKEN trên Railway!", flush=True)
 except Exception as e:
     print(f"❌ Lỗi kết nối không thể khởi động Self-bot: {e}", flush=True)
