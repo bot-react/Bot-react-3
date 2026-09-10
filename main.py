@@ -9,19 +9,17 @@ TARGET_CHANNEL_ID = 1542547896052875314
 TU_TIEN_BOT_ID = 1541798994051727442  # ID bot Tu Tiên
 
 # --- THỜI GIAN COOLDOWN (TÍNH BẰNG GIÂY) ---
-COOLDOWN_PTL = 16        # Cooldown giữa các lần .ptl (16s)
-WAIT_PCC = 11 * 60       # .pcc hồi sau 11 phút
-WAIT_PLV = 31 * 60       # .plv hồi sau 31 phút
-WAIT_2M = 2 * 60         # Nghỉ 2 phút sau .pbq đợt 1
-WAIT_21M = 21 * 60       # Nghỉ 21 phút ở cuối chu kỳ
+COOLDOWN_CMD = 16        # Cooldown giữa các lệnh gõ (.ptl, .plv, .pxq) (16s)
+WAIT_2M = 2 * 60         # Nghỉ 2 phút sau .pbq ở mốc 25 lần
+WAIT_21M = 21 * 60       # Nghỉ 21 phút DỪNG TẤT CẢ ở cuối chu kỳ
 
 bot = commands.Bot(command_prefix="!", self_bot=True)
 
 is_tool_running = False
-running_tasks = []
+auto_task = None
 
 # -------------------------------------------------------------
-# BỘ LẮNG NGHE QUÉT ĐỘT PHÁ (.pdp)
+# BỘ LẮNG NGHE QUÉT ĐỘT PHÁ (.pdp) - CHẠY 24/7 ĐỘC LẬP
 # -------------------------------------------------------------
 def is_breakthrough_msg(message):
     if message.author.id != TU_TIEN_BOT_ID or message.channel.id != TARGET_CHANNEL_ID:
@@ -63,76 +61,66 @@ async def on_message_edit(before, after):
         print("⚡ Đã gửi: .pdp thành công!")
 
 # -------------------------------------------------------------
-# TIẾN TRÌNH LẶP TỰ ĐỘNG THEO COOLDOWN ĐỘC LẬP
+# VÒNG LẶP CHÍNH CHUẨN ĐÉT TRẬT TỰ
 # -------------------------------------------------------------
-
-# 1. Luồng tự động .pcc (11 phút gõ lại 1 lần)
-async def pcc_loop(channel):
-    try:
-        while is_tool_running:
-            await channel.send(".pcc")
-            print("📌 [TIMER] Đã gửi: .pcc (Cooldown 11 phút...)")
-            await asyncio.sleep(WAIT_PCC)
-    except asyncio.CancelledError:
-        pass
-
-# 2. Luồng tự động .plv (31 phút gõ lại 1 lần)
-async def plv_loop(channel):
-    try:
-        while is_tool_running:
-            await channel.send(".plv")
-            print("📌 [TIMER] Đã gửi: .plv (Cooldown 31 phút...)")
-            await asyncio.sleep(WAIT_PLV)
-    except asyncio.CancelledError:
-        pass
-
-# 3. Luồng cày .ptl chính
-async def main_ptl_loop(channel):
+async def master_loop(channel):
     try:
         cycle = 1
-        while is_tool_running:
+        while is_tool_running and not bot.is_closed():
             print(f"\n==========================================")
-            print(f"🔄 BẮT ĐẦU CHU KỲ PTL THỨ {cycle}")
+            print(f"🔄 BẮT ĐẦU CHU KỲ TỰ ĐỘNG THỨ {cycle}")
             print(f"==========================================")
 
-            # Chạy .ptl đợt 1 (1 -> 25)
+            # 1. Mở đầu chu kỳ: Gõ .pcc rồi gõ .plv
+            await channel.send(".pcc")
+            print("📌 Đã gửi: .pcc")
+            await asyncio.sleep(COOLDOWN_CMD)
+
+            await channel.send(".plv")
+            print("📌 Đã gửi: .plv")
+            await asyncio.sleep(COOLDOWN_CMD)
+
+            # 2. Gõ .ptl đợt 1 (1 -> 25)
+            print("⚡ Bắt đầu .ptl đợt 1 (1 -> 25)...")
             for i in range(1, 26):
                 if not is_tool_running: return
                 await channel.send(".ptl")
-                print(f"   └─ [{i}/50] Đã gửi: .ptl (Chờ {COOLDOWN_PTL}s)")
-                await asyncio.sleep(COOLDOWN_PTL)
+                print(f"   └─ [{i}/50] Đã gửi: .ptl (Chờ {COOLDOWN_CMD}s)")
+                await asyncio.sleep(COOLDOWN_CMD)
 
-            # Mốc 25 lần -> .pbq -> Chờ 2p -> .pxq
+            # 3. Mốc 25 lần -> .pbq -> Nghỉ 2p -> .pxq
             await channel.send(".pbq")
             print("📌 Đã gửi: .pbq mốc 25 lần (Chờ 2 phút...)")
             await asyncio.sleep(WAIT_2M)
 
             await channel.send(".pxq")
-            print("📌 Đã gửi: .pxq (Tiếp tục .ptl đợt 2...)")
-            await asyncio.sleep(COOLDOWN_PTL)
+            print("📌 Đã gửi: .pxq")
+            await asyncio.sleep(COOLDOWN_CMD)
 
-            # Chạy .ptl đợt 2 (26 -> 50)
+            # 4. Gõ .ptl đợt 2 (26 -> 50)
+            print("⚡ Bắt đầu .ptl đợt 2 (26 -> 50)...")
             for i in range(26, 51):
                 if not is_tool_running: return
                 await channel.send(".ptl")
-                print(f"   └─ [{i}/50] Đã gửi: .ptl (Chờ {COOLDOWN_PTL}s)")
-                await asyncio.sleep(COOLDOWN_PTL)
+                print(f"   └─ [{i}/50] Đã gửi: .ptl (Chờ {COOLDOWN_CMD}s)")
+                await asyncio.sleep(COOLDOWN_CMD)
 
-            # Mốc 50 lần -> .pbq -> Nghỉ 21 phút
+            # 5. Mốc 50 lần -> .pbq -> DỪNG MỌI THỨ TRONG 21 PHÚT
             await channel.send(".pbq")
-            print("📌 Đã gửi: .pbq mốc 50 lần (Nghỉ 21 phút toàn bộ chu kỳ...)")
+            print("🛑 [MỐC 50 LẦN] Đã gửi .pbq - KHÓA LỆNH DỪNG MỌI THỨ TRONG 21 PHÚT...")
             await asyncio.sleep(WAIT_21M)
 
+            print("⏰ Đã hết 21 phút nghỉ! Đang khởi động lại chu kỳ mới...")
             cycle += 1
     except asyncio.CancelledError:
-        pass
+        print("🛑 Tiến trình master_loop đã bị hủy bỏ.")
 
 # -------------------------------------------------------------
 # BỘ LỆNH ĐIỀU KHIỂN: !stl VA !xtl
 # -------------------------------------------------------------
 @bot.command()
 async def stl(ctx):
-    global is_tool_running, running_tasks
+    global is_tool_running, auto_task
     if ctx.author.id != bot.user.id:
         return
 
@@ -141,7 +129,7 @@ async def stl(ctx):
     except Exception:
         pass
 
-    if is_tool_running:
+    if is_tool_running or (auto_task and not auto_task.done()):
         print("⚠️ Tool đã và đang chạy rồi!")
         return
 
@@ -151,18 +139,12 @@ async def stl(ctx):
         return
 
     is_tool_running = True
-    
-    # Khởi chạy đồng thời 3 luồng riêng biệt
-    task1 = bot.loop.create_task(pcc_loop(channel))
-    task2 = bot.loop.create_task(plv_loop(channel))
-    task3 = bot.loop.create_task(main_ptl_loop(channel))
-    
-    running_tasks = [task1, task2, task3]
-    print("🚀 ĐÃ KÍCH HOẠT: Đã bật tất cả Timer Cooldown chạy song song!")
+    auto_task = bot.loop.create_task(master_loop(channel))
+    print("🚀 ĐÃ KÍCH HOẠT: Đã bật vòng lặp cày cấp tự động!")
 
 @bot.command()
 async def xtl(ctx):
-    global is_tool_running, running_tasks
+    global is_tool_running, auto_task
     if ctx.author.id != bot.user.id:
         return
 
@@ -176,17 +158,16 @@ async def xtl(ctx):
         return
 
     is_tool_running = False
-    for task in running_tasks:
-        if not task.done():
-            task.cancel()
-    running_tasks.clear()
+    if auto_task and not auto_task.done():
+        auto_task.cancel()
+        auto_task = None
     
-    print("🛑 ĐÃ TẮT: Đã hủy toàn bộ tiến trình chạy ngầm!")
+    print("🛑 ĐÃ TẮT: Đã hủy toàn bộ tiến trình!")
 
 @bot.event
 async def on_ready():
     print(f"🤖 Đã đăng nhập thành công: {bot.user}")
-    print("💡 Mặc định Tool đang TẮT. Gõ '!stl' để kích hoạt toàn bộ Cooldown!")
+    print("💡 Mặc định Tool đang TẮT. Gõ '!stl' để kích hoạt!")
 
 if __name__ == "__main__":
     if not TOKEN:
