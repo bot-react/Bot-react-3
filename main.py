@@ -14,7 +14,6 @@ WAIT_11M = 11 * 60       # 11 phút sau .pcc (660s)
 WAIT_2M = 2 * 60         # 2 phút sau .pbq ở mốc 25 lần (120s)
 WAIT_21M = 21 * 60       # 21 phút nghỉ hoàn toàn ở cuối chu kỳ (1260s)
 
-# Dùng self_bot=True để chạy bằng tài khoản cá nhân
 bot = commands.Bot(command_prefix="!", self_bot=True)
 
 # BIẾN TRẠNG THÁI BẬT / TẮT TOOL
@@ -131,14 +130,19 @@ async def auto_loop():
         print("🛑 Tiến trình auto_loop đã bị hủy bỏ thành công.")
 
 # -------------------------------------------------------------
-# BỘ LỆNH ĐIỀU KHIỂN: !stl VA !xtl
+# BỘ LỆNH ĐIỀU KHIỂN: !stl VA !xtl (TỰ ĐỘNG XÓA TIN NHẮN LỆNH)
 # -------------------------------------------------------------
 @bot.command()
 async def stl(ctx):
     global is_tool_running, auto_task
-    # Chỉ cho phép nhận lệnh từ chính chủ tài khoản
     if ctx.author.id != bot.user.id:
         return
+
+    # Tự động xóa tin nhắn "!stl" vừa gõ
+    try:
+        await ctx.message.delete()
+    except Exception as e:
+        print(f"⚠️ Không thể xóa tin nhắn !stl: {e}")
 
     if is_tool_running:
         print("⚠️ Tool đã và đang chạy rồi!")
@@ -146,13 +150,19 @@ async def stl(ctx):
 
     is_tool_running = True
     auto_task = bot.loop.create_task(auto_loop())
-    print("🚀 DẠ KÍCH HOẠT: Tool đã BẬT và bắt đầu chạy vòng lặp!")
+    print("🚀 ĐÃ KÍCH HOẠT: Tool đã BẬT và bắt đầu chạy vòng lặp!")
 
 @bot.command()
 async def xtl(ctx):
     global is_tool_running, auto_task
     if ctx.author.id != bot.user.id:
         return
+
+    # Tự động xóa tin nhắn "!xtl" vừa gõ
+    try:
+        await ctx.message.delete()
+    except Exception as e:
+        print(f"⚠️ Không thể xóa tin nhắn !xtl: {e}")
 
     if not is_tool_running:
         print("⚠️ Tool hiện tại đang TẮT sẵn rồi!")
