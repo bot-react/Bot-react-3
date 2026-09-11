@@ -11,7 +11,7 @@ TU_TIEN_BOT_ID = 1541798994051727442  # ID bot Tu Tiên
 # --- THỜI GIAN COOLDOWN (TÍNH BẰNG GIÂY) ---
 COOLDOWN_CMD = 16        # Cooldown giữa các lệnh chính (.ptl, .plv, .pxq)
 WAIT_2M = 2 * 60         # Nghỉ 2 phút sau .pbq ở mốc 25 lần
-WAIT_21M = 21 * 60       # Nghỉ 21 phút ở cuối chu kỳ
+WAIT_31M = 31 * 60       # Nghỉ 31 phút ở mốc bế quan cuối chu kỳ
 
 bot = commands.Bot(command_prefix="!", self_bot=True)
 
@@ -58,12 +58,12 @@ async def on_message(message):
     if not is_tool_running:
         return
 
-    # 1. Quét Đột phá (.pdp 312)
+    # 1. Quét Đột phá (.pdp)
     if check_bot_message(message, "Đã đủ điều kiện đột phá!"):
-        print("🎉 Phát hiện ĐÃ ĐỦ ĐIỀU KIỆN ĐỘT PHÁ! Chờ 5s gửi .pdp 312...")
+        print("🎉 Phát hiện ĐÃ ĐỦ ĐIỀU KIỆN ĐỘT PHÁ! Chờ 5s gửi .pdp...")
         if await smart_sleep(5):
-            await message.channel.send(".pdp 312")
-            print("⚡ Đã gửi: .pdp 312 thành công!")
+            await message.channel.send(".pdp")
+            print("⚡ Đã gửi: .pdp thành công!")
 
     # 2. Quét Trọng thương
     if check_bot_message(message, "TRỌNG THƯƠNG"):
@@ -77,10 +77,10 @@ async def on_message_edit(before, after):
         return
 
     if check_bot_message(after, "Đã đủ điều kiện đột phá!"):
-        print("🎉 Phát hiện Embed cập nhật ĐỘT PHÁ! Chờ 5s gửi .pdp 312...")
+        print("🎉 Phát hiện Embed cập nhật ĐỘT PHÁ! Chờ 5s gửi .pdp...")
         if await smart_sleep(5):
-            await after.channel.send(".pdp 312")
-            print("⚡ Đã gửi: .pdp 312 thành công!")
+            await after.channel.send(".pdp")
+            print("⚡ Đã gửi: .pdp thành công!")
 
     if check_bot_message(after, "TRỌNG THƯƠNG"):
         print("💥 Phát hiện Embed cập nhật: BẠN BỊ TRỌNG THƯƠNG! Đang kích hoạt ngắt .ptower...")
@@ -150,12 +150,16 @@ async def master_loop(channel):
                 print(f"   └─ Đã gửi: .ptower {floor} (Delay {delay_tower}s)")
                 if not await smart_sleep(delay_tower): return
 
-            # 6. Nghỉ 21 phút toàn bộ chu kỳ
+            # 6. Gõ .pbq -> Nghỉ 31 phút -> Gõ tiếp .pbq -> Quay lại đầu chu kỳ
             await channel.send(".pbq")
-            print("🛑 Hoàn thành Tower / Trọng Thương -> Đã gửi .pbq (Nghỉ 21 phút toàn bộ chu kỳ...)")
-            if not await smart_sleep(WAIT_21M): return
+            print("🛑 Hoàn thành Tower / Trọng Thương -> Đã gửi .pbq (Nghỉ 31 phút...)")
+            if not await smart_sleep(WAIT_31M): return
 
-            print("⏰ Đã hết 21 phút nghỉ! Đang khởi động lại chu kỳ mới...")
+            await channel.send(".pbq")
+            print("📌 Đã hết 31 phút! Đã gửi tiếp .pbq lần 2 trước khi bắt đầu chu kỳ mới...")
+            if not await smart_sleep(COOLDOWN_CMD): return
+
+            print("⏰ Đang khởi động lại chu kỳ mới...")
             cycle += 1
             
     except asyncio.CancelledError:
