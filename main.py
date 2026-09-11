@@ -58,12 +58,12 @@ async def on_message(message):
     if not is_tool_running:
         return
 
-    # 1. Quét Đột phá (.pdp)
+    # 1. Quét Đột phá (.pdp 312)
     if check_bot_message(message, "Đã đủ điều kiện đột phá!"):
-        print("🎉 Phát hiện ĐÃ ĐỦ ĐIỀU KIỆN ĐỘT PHÁ! Chờ 5s gửi .pdp...")
+        print("🎉 Phát hiện ĐÃ ĐỦ ĐIỀU KIỆN ĐỘT PHÁ! Chờ 5s gửi .pdp 312...")
         if await smart_sleep(5):
-            await message.channel.send(".pdp")
-            print("⚡ Đã gửi: .pdp thành công!")
+            await message.channel.send(".pdp 312")
+            print("⚡ Đã gửi: .pdp 312 thành công!")
 
     # 2. Quét Trọng thương
     if check_bot_message(message, "TRỌNG THƯƠNG"):
@@ -77,10 +77,10 @@ async def on_message_edit(before, after):
         return
 
     if check_bot_message(after, "Đã đủ điều kiện đột phá!"):
-        print("🎉 Phát hiện Embed cập nhật ĐỘT PHÁ! Chờ 5s gửi .pdp...")
+        print("🎉 Phát hiện Embed cập nhật ĐỘT PHÁ! Chờ 5s gửi .pdp 312...")
         if await smart_sleep(5):
-            await after.channel.send(".pdp")
-            print("⚡ Đã gửi: .pdp thành công!")
+            await after.channel.send(".pdp 312")
+            print("⚡ Đã gửi: .pdp 312 thành công!")
 
     if check_bot_message(after, "TRỌNG THƯƠNG"):
         print("💥 Phát hiện Embed cập nhật: BẠN BỊ TRỌNG THƯƠNG! Đang kích hoạt ngắt .ptower...")
