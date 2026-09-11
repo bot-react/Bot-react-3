@@ -9,7 +9,8 @@ TARGET_CHANNEL_ID = 1542547896052875314
 TU_TIEN_BOT_ID = 1541798994051727442  # ID bot Tu Tiên
 
 # --- THỜI GIAN COOLDOWN (TÍNH BẰNG GIÂY) ---
-COOLDOWN_CMD = 16        # Cooldown giữa các lệnh gõ (.ptl, .plv, .pxq) (16s)
+COOLDOWN_CMD = 16        # Cooldown giữa các lệnh chính (.ptl, .plv, .pxq) (16s)
+DELAY_PTOWER = 1         # Delay giữa các lần gõ .ptower (1s)
 WAIT_2M = 2 * 60         # Nghỉ 2 phút sau .pbq ở mốc 25 lần
 WAIT_21M = 21 * 60       # Nghỉ 21 phút DỪNG TẤT CẢ ở cuối chu kỳ
 
@@ -18,14 +19,17 @@ bot = commands.Bot(command_prefix="!", self_bot=True)
 is_tool_running = False
 auto_task = None
 
+# Biến cờ theo dõi trạng thái Trọng Thương khi leo Tower
+is_injured = False
+
 # -------------------------------------------------------------
-# BỘ LẮNG NGHE QUÉT ĐỘT PHÁ (.pdp) - CHẠY 24/7 ĐỘC LẬP
+# HÀM BẮT THÔNG BÁO TỪ BOT TU TIÊN (ĐỘT PHÁ & TRỌNG THƯƠNG)
 # -------------------------------------------------------------
-def is_breakthrough_msg(message):
+def check_bot_message(message, keyword):
     if message.author.id != TU_TIEN_BOT_ID or message.channel.id != TARGET_CHANNEL_ID:
         return False
         
-    if "Đã đủ điều kiện đột phá!" in message.content:
+    if keyword in message.content:
         return True
 
     if message.embeds:
@@ -33,37 +37,52 @@ def is_breakthrough_msg(message):
             full_text = f"{embed.title or ''} {embed.description or ''}"
             for field in embed.fields:
                 full_text += f" {field.name} {field.value}"
-            if "Đã đủ điều kiện đột phá!" in full_text:
+            if keyword in full_text:
                 return True
     return False
 
 @bot.event
 async def on_message(message):
+    global is_injured
     await bot.process_commands(message)
     if not is_tool_running:
         return
 
-    if is_breakthrough_msg(message):
+    # 1. Quét Đột phá (.pdp)
+    if check_bot_message(message, "Đã đủ điều kiện đột phá!"):
         print("🎉 Phát hiện ĐÃ ĐỦ ĐIỀU KIỆN ĐỘT PHÁ! Chờ 5s gửi .pdp...")
         await asyncio.sleep(5)
         await message.channel.send(".pdp")
         print("⚡ Đã gửi: .pdp thành công!")
 
+    # 2. Quét Trọng thương khi leo Tower
+    if check_bot_message(message, "Bạn bị TRỌNG THƯƠNG! Hồi phục sau 10 phút"):
+        print("💥 Phát hiện: BẠN BỊ TRỌNG THƯƠNG! Đang kích hoạt ngắt .ptower...")
+        is_injured = True
+
 @bot.event
 async def on_message_edit(before, after):
+    global is_injured
     if not is_tool_running:
         return
 
-    if is_breakthrough_msg(after):
+    # 1. Quét Đột phá (.pdp)
+    if check_bot_message(after, "Đã đủ điều kiện đột phá!"):
         print("🎉 Phát hiện Embed cập nhật ĐỘT PHÁ! Chờ 5s gửi .pdp...")
         await asyncio.sleep(5)
         await after.channel.send(".pdp")
         print("⚡ Đã gửi: .pdp thành công!")
 
+    # 2. Quét Trọng thương khi leo Tower
+    if check_bot_message(after, "Bạn bị TRỌNG THƯƠNG! Hồi phục sau 10 phút"):
+        print("💥 Phát hiện Embed cập nhật: BẠN BỊ TRỌNG THƯƠNG! Đang kích hoạt ngắt .ptower...")
+        is_injured = True
+
 # -------------------------------------------------------------
 # VÒNG LẶP CHÍNH CHUẨN ĐÉT TRẬT TỰ
 # -------------------------------------------------------------
 async def master_loop(channel):
+    global is_injured
     try:
         cycle = 1
         while is_tool_running and not bot.is_closed():
@@ -105,9 +124,25 @@ async def master_loop(channel):
                 print(f"   └─ [{i}/50] Đã gửi: .ptl (Chờ {COOLDOWN_CMD}s)")
                 await asyncio.sleep(COOLDOWN_CMD)
 
-            # 5. Mốc 50 lần -> .pbq -> DỪNG MỌI THỨ TRONG 21 PHÚT
+            # 5. TIẾN TRÌNH LEO PTOWER (1 -> 50) TRƯỚC KHÍ PBQ
+            print("🏰 Đủ 50 lần .ptl! Bắt đầu tiến trình leo .ptower (1 -> 50)...")
+            is_injured = False  # Reset cờ trọng thương
+            
+            for floor in range(1, 51):
+                if not is_tool_running: return
+                
+                # Nếu phát hiện bị Trọng Thương thì lập tức nhảy khỏi vòng lặp leo tower
+                if is_injured:
+                    print(f"⚠️ Đã ngắt tiến trình leo .ptower ở tầng {floor-1} do bị TRỌNG THƯƠNG!")
+                    break
+
+                await channel.send(f".ptower {floor}")
+                print(f"   └─ Đã gửi: .ptower {floor} (Delay {DELAY_PTOWER}s)")
+                await asyncio.sleep(DELAY_PTOWER)
+
+            # 6. Mốc sau Tower -> .pbq -> DỪNG MỌI THỨ TRONG 21 PHÚT
             await channel.send(".pbq")
-            print("🛑 [MỐC 50 LẦN] Đã gửi .pbq - KHÓA LỆNH DỪNG MỌI THỨ TRONG 21 PHÚT...")
+            print("🛑 Hoàn thành Tower / Trọng Thương -> Đã gửi .pbq (Nghỉ 21 phút toàn bộ chu kỳ...)")
             await asyncio.sleep(WAIT_21M)
 
             print("⏰ Đã hết 21 phút nghỉ! Đang khởi động lại chu kỳ mới...")
