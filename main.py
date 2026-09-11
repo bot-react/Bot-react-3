@@ -11,7 +11,8 @@ TU_TIEN_BOT_ID = 1541798994051727442  # ID bot Tu Tiên
 # --- THỜI GIAN COOLDOWN (TÍNH BẰNG GIÂY) ---
 COOLDOWN_CMD = 16        # Cooldown giữa các lệnh chính (.ptl, .plv, .pxq)
 WAIT_2M = 2 * 60         # Nghỉ 2 phút sau .pbq ở mốc 25 lần
-WAIT_31M = 31 * 60       # Nghỉ 31 phút ở mốc bế quan cuối chu kỳ
+WAIT_21M = 21 * 60       # Nghỉ 21 phút
+WAIT_31M = 31 * 60       # Nghỉ 31 phút
 
 bot = commands.Bot(command_prefix="!", self_bot=True)
 
@@ -150,16 +151,18 @@ async def master_loop(channel):
                 print(f"   └─ Đã gửi: .ptower {floor} (Delay {delay_tower}s)")
                 if not await smart_sleep(delay_tower): return
 
-            # 6. Gõ .pbq -> Nghỉ 31 phút -> Gõ .pxq -> Quay lại đầu chu kỳ
+            # 6. BẾ QUAN LẦN 1 (31P) -> BẾ QUAN LẦN 2 (21P) -> BẮT ĐẦU VÒNG MỚI
+            # - Lần 1: pbq -> nghỉ 31p
             await channel.send(".pbq")
-            print("🛑 Hoàn thành Tower / Trọng Thương -> Đã gửi .pbq (Nghỉ 31 phút...)")
+            print("🧘 [Bế quan 1] Đã gửi .pbq -> Nghỉ 31 phút...")
             if not await smart_sleep(WAIT_31M): return
 
-            await channel.send(".pxq")
-            print("📌 Đã hết 31 phút! Đã gửi .pxq xả quan trước khi bắt đầu chu kỳ mới...")
-            if not await smart_sleep(COOLDOWN_CMD): return
+            # - Lần 2: pbq -> nghỉ 21p
+            await channel.send(".pbq")
+            print("🧘 [Bế quan 2] Đã gửi .pbq -> Nghỉ 21 phút...")
+            if not await smart_sleep(WAIT_21M): return
 
-            print("⏰ Đang khởi động lại chu kỳ mới...")
+            print("⏰ Đã xong 2 đợt bế quan! Đang quay lại bắt đầu chu kỳ mới...")
             cycle += 1
             
     except asyncio.CancelledError:
