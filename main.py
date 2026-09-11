@@ -5,7 +5,6 @@ from datetime import datetime, timezone, timedelta
 
 import discord
 from discord.ext import commands
-from keep_alive import keep_alive
 
 sys.stdout.reconfigure(line_buffering=True)
 
@@ -109,9 +108,6 @@ async def start_single_bot(token, index):
 
 
 async def main():
-    print("🌐 Đang khởi động Web Server keep_alive...", flush=True)
-    keep_alive()
-
     active_tokens = [t for t in TOKENS if t and t.strip()]
 
     if not active_tokens:
