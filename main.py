@@ -10,7 +10,6 @@ TU_TIEN_BOT_ID = 1541798994051727442  # ID bot Tu Tiên
 
 # --- THỜI GIAN COOLDOWN (TÍNH BẰNG GIÂY) ---
 COOLDOWN_CMD = 16        # Cooldown giữa các lệnh chính (.ptl, .plv, .pxq)
-DELAY_PTOWER = 2         # Delay leo tháp
 WAIT_2M = 2 * 60         # Nghỉ 2 phút sau .pbq ở mốc 25 lần
 WAIT_21M = 21 * 60       # Nghỉ 21 phút ở cuối chu kỳ
 
@@ -21,10 +20,9 @@ auto_task = None
 is_injured = False
 
 # -------------------------------------------------------------
-# HÀM NGHỈ CHUYÊN DỤNG (HỖ TRỢ NGẮT NGAY LẬP TỨC KHI GÕ !XTL)
+# HÀM NGHỈ CHUYÊN DỤNG (NGẮT NGAY LẬP TỨC KHI GÕ !XTL)
 # -------------------------------------------------------------
 async def smart_sleep(seconds):
-    """Nghỉ xé nhỏ từng giây để nhận phản hồi dừng tool tức thì"""
     for _ in range(int(seconds)):
         if not is_tool_running:
             return False
@@ -40,11 +38,9 @@ def check_bot_message(message, keyword):
         
     kw_lower = keyword.lower()
     
-    # Check nội dung tin nhắn thường
     if message.content and kw_lower in message.content.lower():
         return True
 
-    # Check Embeds
     if message.embeds:
         for embed in message.embeds:
             full_text = f"{embed.title or ''} {embed.description or ''} {embed.footer.text if embed.footer else ''}"
@@ -147,9 +143,12 @@ async def master_loop(channel):
                     print(f"⚠️ Đã ngắt tiến trình leo .ptower ở tầng {floor-1} do bị TRỌNG THƯƠNG!")
                     break
 
+                # Tầng 1-39 delay 1s, Tầng 40-50 delay 2s
+                delay_tower = 1 if floor <= 39 else 2
+
                 await channel.send(f".ptower {floor}")
-                print(f"   └─ Đã gửi: .ptower {floor} (Delay {DELAY_PTOWER}s)")
-                if not await smart_sleep(DELAY_PTOWER): return
+                print(f"   └─ Đã gửi: .ptower {floor} (Delay {delay_tower}s)")
+                if not await smart_sleep(delay_tower): return
 
             # 6. Nghỉ 21 phút toàn bộ chu kỳ
             await channel.send(".pbq")
