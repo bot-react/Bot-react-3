@@ -9,35 +9,48 @@ TARGET_CHANNEL_ID = 1542547896052875314
 TU_TIEN_BOT_ID = 1541798994051727442  # ID bot Tu Tiên
 
 # --- THỜI GIAN COOLDOWN (TÍNH BẰNG GIÂY) ---
-COOLDOWN_CMD = 16        # Cooldown giữa các lệnh chính (.ptl, .plv, .pxq) (16s)
-DELAY_PTOWER = 1         # Delay giữa các lần gõ .ptower (1s)
+COOLDOWN_CMD = 16        # Cooldown giữa các lệnh chính (.ptl, .plv, .pxq)
+DELAY_PTOWER = 2         # Delay leo tháp
 WAIT_2M = 2 * 60         # Nghỉ 2 phút sau .pbq ở mốc 25 lần
-WAIT_21M = 21 * 60       # Nghỉ 21 phút DỪNG TẤT CẢ ở cuối chu kỳ
+WAIT_21M = 21 * 60       # Nghỉ 21 phút ở cuối chu kỳ
 
 bot = commands.Bot(command_prefix="!", self_bot=True)
 
 is_tool_running = False
 auto_task = None
-
-# Biến cờ theo dõi trạng thái Trọng Thương khi leo Tower
 is_injured = False
 
 # -------------------------------------------------------------
-# HÀM BẮT THÔNG BÁO TỪ BOT TU TIÊN (ĐỘT PHÁ & TRỌNG THƯƠNG)
+# HÀM NGHỈ CHUYÊN DỤNG (HỖ TRỢ NGẮT NGAY LẬP TỨC KHI GÕ !XTL)
+# -------------------------------------------------------------
+async def smart_sleep(seconds):
+    """Nghỉ xé nhỏ từng giây để nhận phản hồi dừng tool tức thì"""
+    for _ in range(int(seconds)):
+        if not is_tool_running:
+            return False
+        await asyncio.sleep(1)
+    return True
+
+# -------------------------------------------------------------
+# HÀM BẮT THÔNG BÁO TỪ BOT TU TIÊN
 # -------------------------------------------------------------
 def check_bot_message(message, keyword):
     if message.author.id != TU_TIEN_BOT_ID or message.channel.id != TARGET_CHANNEL_ID:
         return False
         
-    if keyword in message.content:
+    kw_lower = keyword.lower()
+    
+    # Check nội dung tin nhắn thường
+    if message.content and kw_lower in message.content.lower():
         return True
 
+    # Check Embeds
     if message.embeds:
         for embed in message.embeds:
-            full_text = f"{embed.title or ''} {embed.description or ''}"
+            full_text = f"{embed.title or ''} {embed.description or ''} {embed.footer.text if embed.footer else ''}"
             for field in embed.fields:
-                full_text += f" {field.name} {field.value}"
-            if keyword in full_text:
+                full_text += f" {field.name or ''} {field.value or ''}"
+            if kw_lower in full_text.lower():
                 return True
     return False
 
@@ -45,18 +58,19 @@ def check_bot_message(message, keyword):
 async def on_message(message):
     global is_injured
     await bot.process_commands(message)
+    
     if not is_tool_running:
         return
 
     # 1. Quét Đột phá (.pdp)
     if check_bot_message(message, "Đã đủ điều kiện đột phá!"):
         print("🎉 Phát hiện ĐÃ ĐỦ ĐIỀU KIỆN ĐỘT PHÁ! Chờ 5s gửi .pdp...")
-        await asyncio.sleep(5)
-        await message.channel.send(".pdp")
-        print("⚡ Đã gửi: .pdp thành công!")
+        if await smart_sleep(5):
+            await message.channel.send(".pdp")
+            print("⚡ Đã gửi: .pdp thành công!")
 
-    # 2. Quét Trọng thương khi leo Tower
-    if check_bot_message(message, "Bạn bị TRỌNG THƯƠNG! Hồi phục sau 10 phút"):
+    # 2. Quét Trọng thương
+    if check_bot_message(message, "TRỌNG THƯƠNG"):
         print("💥 Phát hiện: BẠN BỊ TRỌNG THƯƠNG! Đang kích hoạt ngắt .ptower...")
         is_injured = True
 
@@ -66,20 +80,18 @@ async def on_message_edit(before, after):
     if not is_tool_running:
         return
 
-    # 1. Quét Đột phá (.pdp)
     if check_bot_message(after, "Đã đủ điều kiện đột phá!"):
         print("🎉 Phát hiện Embed cập nhật ĐỘT PHÁ! Chờ 5s gửi .pdp...")
-        await asyncio.sleep(5)
-        await after.channel.send(".pdp")
-        print("⚡ Đã gửi: .pdp thành công!")
+        if await smart_sleep(5):
+            await after.channel.send(".pdp")
+            print("⚡ Đã gửi: .pdp thành công!")
 
-    # 2. Quét Trọng thương khi leo Tower
-    if check_bot_message(after, "Bạn bị TRỌNG THƯƠNG! Hồi phục sau 10 phút"):
+    if check_bot_message(after, "TRỌNG THƯƠNG"):
         print("💥 Phát hiện Embed cập nhật: BẠN BỊ TRỌNG THƯƠNG! Đang kích hoạt ngắt .ptower...")
         is_injured = True
 
 # -------------------------------------------------------------
-# VÒNG LẶP CHÍNH CHUẨN ĐÉT TRẬT TỰ
+# VÒNG LẶP CHÍNH
 # -------------------------------------------------------------
 async def master_loop(channel):
     global is_injured
@@ -93,11 +105,11 @@ async def master_loop(channel):
             # 1. Mở đầu chu kỳ: Gõ .pcc rồi gõ .plv
             await channel.send(".pcc")
             print("📌 Đã gửi: .pcc")
-            await asyncio.sleep(COOLDOWN_CMD)
+            if not await smart_sleep(COOLDOWN_CMD): return
 
             await channel.send(".plv")
             print("📌 Đã gửi: .plv")
-            await asyncio.sleep(COOLDOWN_CMD)
+            if not await smart_sleep(COOLDOWN_CMD): return
 
             # 2. Gõ .ptl đợt 1 (1 -> 25)
             print("⚡ Bắt đầu .ptl đợt 1 (1 -> 25)...")
@@ -105,16 +117,16 @@ async def master_loop(channel):
                 if not is_tool_running: return
                 await channel.send(".ptl")
                 print(f"   └─ [{i}/50] Đã gửi: .ptl (Chờ {COOLDOWN_CMD}s)")
-                await asyncio.sleep(COOLDOWN_CMD)
+                if not await smart_sleep(COOLDOWN_CMD): return
 
             # 3. Mốc 25 lần -> .pbq -> Nghỉ 2p -> .pxq
             await channel.send(".pbq")
             print("📌 Đã gửi: .pbq mốc 25 lần (Chờ 2 phút...)")
-            await asyncio.sleep(WAIT_2M)
+            if not await smart_sleep(WAIT_2M): return
 
             await channel.send(".pxq")
             print("📌 Đã gửi: .pxq")
-            await asyncio.sleep(COOLDOWN_CMD)
+            if not await smart_sleep(COOLDOWN_CMD): return
 
             # 4. Gõ .ptl đợt 2 (26 -> 50)
             print("⚡ Bắt đầu .ptl đợt 2 (26 -> 50)...")
@@ -122,31 +134,31 @@ async def master_loop(channel):
                 if not is_tool_running: return
                 await channel.send(".ptl")
                 print(f"   └─ [{i}/50] Đã gửi: .ptl (Chờ {COOLDOWN_CMD}s)")
-                await asyncio.sleep(COOLDOWN_CMD)
+                if not await smart_sleep(COOLDOWN_CMD): return
 
-            # 5. TIẾN TRÌNH LEO PTOWER (1 -> 50) TRƯỚC KHÍ PBQ
+            # 5. TIẾN TRÌNH LEO PTOWER (1 -> 50)
             print("🏰 Đủ 50 lần .ptl! Bắt đầu tiến trình leo .ptower (1 -> 50)...")
             is_injured = False  # Reset cờ trọng thương
             
             for floor in range(1, 51):
                 if not is_tool_running: return
                 
-                # Nếu phát hiện bị Trọng Thương thì lập tức nhảy khỏi vòng lặp leo tower
                 if is_injured:
                     print(f"⚠️ Đã ngắt tiến trình leo .ptower ở tầng {floor-1} do bị TRỌNG THƯƠNG!")
                     break
 
                 await channel.send(f".ptower {floor}")
                 print(f"   └─ Đã gửi: .ptower {floor} (Delay {DELAY_PTOWER}s)")
-                await asyncio.sleep(DELAY_PTOWER)
+                if not await smart_sleep(DELAY_PTOWER): return
 
-            # 6. Mốc sau Tower -> .pbq -> DỪNG MỌI THỨ TRONG 21 PHÚT
+            # 6. Nghỉ 21 phút toàn bộ chu kỳ
             await channel.send(".pbq")
             print("🛑 Hoàn thành Tower / Trọng Thương -> Đã gửi .pbq (Nghỉ 21 phút toàn bộ chu kỳ...)")
-            await asyncio.sleep(WAIT_21M)
+            if not await smart_sleep(WAIT_21M): return
 
             print("⏰ Đã hết 21 phút nghỉ! Đang khởi động lại chu kỳ mới...")
             cycle += 1
+            
     except asyncio.CancelledError:
         print("🛑 Tiến trình master_loop đã bị hủy bỏ.")
 
