@@ -58,12 +58,12 @@ async def on_message(message):
     if not is_tool_running:
         return
 
-    # 1. Quét Đột phá (.pdp)
+    # 1. Quét Đột phá (.pdp 312)
     if check_bot_message(message, "Đã đủ điều kiện đột phá!"):
-        print("🎉 Phát hiện ĐÃ ĐỦ ĐIỀU KIỆN ĐỘT PHÁ! Chờ 5s gửi .pdp...")
+        print("🎉 Phát hiện ĐÃ ĐỦ ĐIỀU KIỆN ĐỘT PHÁ! Chờ 5s gửi .pdp 312...")
         if await smart_sleep(5):
-            await message.channel.send(".pdp")
-            print("⚡ Đã gửi: .pdp thành công!")
+            await message.channel.send(".pdp 312")
+            print("⚡ Đã gửi: .pdp 312 thành công!")
 
     # 2. Quét Trọng thương
     if check_bot_message(message, "TRỌNG THƯƠNG"):
@@ -77,10 +77,10 @@ async def on_message_edit(before, after):
         return
 
     if check_bot_message(after, "Đã đủ điều kiện đột phá!"):
-        print("🎉 Phát hiện Embed cập nhật ĐỘT PHÁ! Chờ 5s gửi .pdp...")
+        print("🎉 Phát hiện Embed cập nhật ĐỘT PHÁ! Chờ 5s gửi .pdp 312...")
         if await smart_sleep(5):
-            await after.channel.send(".pdp")
-            print("⚡ Đã gửi: .pdp thành công!")
+            await after.channel.send(".pdp 312")
+            print("⚡ Đã gửi: .pdp 312 thành công!")
 
     if check_bot_message(after, "TRỌNG THƯƠNG"):
         print("💥 Phát hiện Embed cập nhật: BẠN BỊ TRỌNG THƯƠNG! Đang kích hoạt ngắt .ptower...")
@@ -150,13 +150,13 @@ async def master_loop(channel):
                 print(f"   └─ Đã gửi: .ptower {floor} (Delay {delay_tower}s)")
                 if not await smart_sleep(delay_tower): return
 
-            # 6. Gõ .pbq -> Nghỉ 31 phút -> Gõ tiếp .pbq -> Quay lại đầu chu kỳ
+            # 6. Gõ .pbq -> Nghỉ 31 phút -> Gõ .pxq -> Quay lại đầu chu kỳ
             await channel.send(".pbq")
             print("🛑 Hoàn thành Tower / Trọng Thương -> Đã gửi .pbq (Nghỉ 31 phút...)")
             if not await smart_sleep(WAIT_31M): return
 
-            await channel.send(".pbq")
-            print("📌 Đã hết 31 phút! Đã gửi tiếp .pbq lần 2 trước khi bắt đầu chu kỳ mới...")
+            await channel.send(".pxq")
+            print("📌 Đã hết 31 phút! Đã gửi .pxq xả quan trước khi bắt đầu chu kỳ mới...")
             if not await smart_sleep(COOLDOWN_CMD): return
 
             print("⏰ Đang khởi động lại chu kỳ mới...")
