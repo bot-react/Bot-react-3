@@ -40,8 +40,8 @@ async def on_ready():
     activity = discord.Activity(
         application_id=APP_ID,
         type=discord.ActivityType.playing,
-        name="NSFW",
-        details="hehehe",
+        name="18+",
+        details="Sweetie Fox",
         assets=assets
     )
     await client.change_presence(activity=activity)
