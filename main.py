@@ -16,9 +16,9 @@ def run():
 def keep_alive():
     Thread(target=run, daemon=True).start()
 
-APP_ID = 1588445734481694783
+APP_ID = 1588460165538123866
 TOKEN = os.environ["DISCORD_TOKEN"]
-GIF_URL = "https://cdn.imgpile.com/f/AFIjIoh_xl.gif"
+GIF_URL = "https://imglink.cc/cdn/8aLlg9-O2T.gif"
 
 def get_external_asset(url):
     res = requests.post(
