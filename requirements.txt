@@ -1,2 +1,3 @@
-discord.py-self
-Flask
+git+https://github.com/dolfies/discord.py-self.git
+Flask>=3.0.0
+requests
